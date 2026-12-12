@@ -1,0 +1,22 @@
+# 依赖与构建产物
+node_modules/
+dist/
+package-lock.json.bak
+
+# 运行时数据（含 API Key、聊天记录、日志、临时音频）
+data/
+app.log
+*.log
+
+# 用户的工作区（桌宠读写文件的目录，属于个人数据）
+工作区/
+
+# Live2D 官方运行库与第三方模型（不随仓库分发，见 public/live2d/README.md）
+public/live2d/*
+!public/live2d/README.md
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
