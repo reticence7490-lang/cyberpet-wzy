@@ -12,6 +12,7 @@ process.env.CYBERPET_DATA_DIR = SANDBOX
 
 let pass = 0
 let fail = 0
+let skipped = 0
 function ok(name) {
   pass++
   console.log("  ok   " + name)
@@ -20,6 +21,12 @@ function bad(name, err) {
   fail++
   console.log("  FAIL " + name + " -> " + (err && err.message))
 }
+// 依赖 dist/ 的检查：没构建过就跳过，别让 CI 在 build 之前误报
+function skip(name) {
+  skipped++
+  console.log("  skip " + name + "（还没构建 dist/）")
+}
+const DIST_INDEX = path.join(__dirname, "..", "dist", "index.html")
 
 // 从 index.html 里抠出 ./assets/xxx.js 这种相对路径
 function assetOf(html, dir) {
@@ -191,17 +198,22 @@ async function main() {
 
   if (typeof appProtocolHandler === "function") {
     ok("protocol.handle 已接管 app://")
-    try {
-      const res = await appProtocolHandler(new Request("app://local/index.html"))
-      const body = await res.text()
-      if (res.status === 200 && body.includes("CyberPet")) ok("app:// 能返回 index.html")
-      else bad("app:// 能返回 index.html", new Error("status=" + res.status + " head=" + body.slice(0, 80)))
+    if (!fs.existsSync(DIST_INDEX)) {
+      skip("app:// 能返回 index.html")
+      skip("app:// 的 JS 返回正确 MIME")
+    } else {
+      try {
+        const res = await appProtocolHandler(new Request("app://local/index.html"))
+        const body = await res.text()
+        if (res.status === 200 && body.includes("CyberPet")) ok("app:// 能返回 index.html")
+        else bad("app:// 能返回 index.html", new Error("status=" + res.status + " head=" + body.slice(0, 80)))
 
-      const js = await appProtocolHandler(new Request("app://local/" + assetOf(body, "assets")))
-      if (js.headers.get("content-type").includes("javascript")) ok("app:// 的 JS 返回正确 MIME")
-      else bad("app:// 的 JS 返回正确 MIME", new Error(js.headers.get("content-type")))
-    } catch (e) {
-      bad("app:// 能返回 index.html", e)
+        const js = await appProtocolHandler(new Request("app://local/" + assetOf(body, "assets")))
+        if (js.headers.get("content-type").includes("javascript")) ok("app:// 的 JS 返回正确 MIME")
+        else bad("app:// 的 JS 返回正确 MIME", new Error(js.headers.get("content-type")))
+      } catch (e) {
+        bad("app:// 能返回 index.html", e)
+      }
     }
 
     try {
@@ -224,7 +236,7 @@ async function main() {
     bad("preload.js 存在并暴露 IPC", new Error("缺 electron/preload.js"))
   }
 
-  console.log("\n结果：" + pass + " 通过，" + fail + " 失败")
+  console.log("\n结果：" + pass + " 通过，" + fail + " 失败" + (skipped ? "，" + skipped + " 跳过（未构建）" : ""))
   process.exit(fail ? 1 : 0)
 }
 
